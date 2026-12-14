@@ -18,6 +18,7 @@ import { nuevoId, textoBloque, type Bloque, type Capitulo } from '../../../types
 import { formatoEnLinea } from './TextoConFormato'
 import '../../../styles/biblioteca/MarcarPaginas.css'
 import CampoNumero from '../../../components/shared/CampoNumero'
+import { borrarMarcado, claveMarcado, guardarMarcado, leerMarcado } from '../../../lib/respaldoMarcado'
 
 /** Un capítulo a importar: del índice (con sus secciones) o un rango de páginas. */
 export type CapituloImportar = { id: string; etiqueta: string; titulo: string; desde: number; hasta: number; secciones: EntradaIndice[] }
@@ -50,6 +51,8 @@ type Estado = {
   agregado: boolean
   cargando: boolean
   error: string
+  /** Se recuperó lo marcado antes en este navegador (al actualizar la pestaña, por ejemplo). */
+  recuperado?: boolean
 }
 
 const TIPOS: TipoZona[] = ['titulo', 'subtitulo', 'texto', 'recuadro', 'tabla', 'ficha', 'ignorar']
@@ -128,13 +131,36 @@ export default function MarcarPaginas({ archivo, pdf, capitulos, desfase, existe
       try {
         const leidas = await pdf.leer(est.desde, est.hasta)
         const { zonas, medidas } = proponerZonas(leidas, { secciones: cap.secciones })
-        cambiarEstado(id, e => ({ ...e, paginas: new Map(leidas.map(p => [p.numero, p])), zonas, medidas, cargando: false }))
+        // Si ya se había trabajado este capítulo en este navegador, se retoma lo marcado y corregido.
+        const guardado = leerMarcado(claveMarcado(archivo, cap.titulo, est.desde, est.hasta))
+        cambiarEstado(id, e => ({ ...e, paginas: new Map(leidas.map(p => [p.numero, p])), medidas, cargando: false,
+          ...(guardado ? {
+            zonas: guardado.zonas, revisadas: new Set(guardado.revisadas), agregado: guardado.agregado, cargarTexto: guardado.cargarTexto,
+            delLibro: Object.fromEntries(Object.entries(guardado.delLibro).map(([k, v]) => [k, new Set(v)])), recuperado: true,
+          } : { zonas }) }))
       } catch {
         cambiarEstado(id, e => ({ ...e, cargando: false, error: 'No se pudieron leer las páginas de este capítulo.' }))
       }
     })()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cap.id, est?.paginas, est?.cargando, est?.error])
+
+  // Guarda lo marcado en este navegador (medio segundo después del último cambio).
+  const claveCap = claveMarcado(archivo, cap.titulo, est.desde, est.hasta)
+  useEffect(() => {
+    if (!est.paginas || !est.zonas.length) return
+    const t = window.setTimeout(() => guardarMarcado(claveCap, {
+      zonas: est.zonas, revisadas: [...est.revisadas], agregado: est.agregado, cargarTexto: est.cargarTexto,
+      delLibro: Object.fromEntries(Object.entries(est.delLibro).map(([k, v]) => [k, [...v]])),
+    }), 500)
+    return () => window.clearTimeout(t)
+  }, [claveCap, est.paginas, est.zonas, est.revisadas, est.agregado, est.cargarTexto, est.delLibro])
+  /** Descarta lo recuperado y vuelve a leer el capítulo desde el PDF. */
+  const empezarDeNuevo = () => {
+    borrarMarcado(claveCap)
+    setZonaSel(null)
+    cambiarEstado(cap.id, e => ({ ...e, paginas: null, zonas: [], revisadas: new Set(), delLibro: {}, cargarTexto: {}, agregado: false, recuperado: false }))
+  }
 
   const ctx = useMemo(() => ({ medidas: est.medidas, secciones: cap.secciones }), [est.medidas, cap.secciones])
   // El capítulo armado con las zonas (para la vista previa, las fichas y los avisos).
@@ -340,6 +366,13 @@ export default function MarcarPaginas({ archivo, pdf, capitulos, desfase, existe
         {campoAMarcar && <div className="marcar__aviso-campo" role="status">
           <span>Dibujá un recuadro sobre «{campoAMarcar.campo.etiqueta}» en la página.</span>
           <button type="button" className="marcar__boton marcar__boton--chico" onClick={() => setCampoAMarcar(null)}>Cancelar</button>
+        </div>}
+        {est.recuperado && <div className="marcar__aviso-campo" role="status">
+          <span>Se recuperó lo que habías marcado y corregido en este capítulo.</span>
+          <span className="marcar__aviso-acciones">
+            <button type="button" className="marcar__boton marcar__boton--chico" onClick={empezarDeNuevo} title="Se pierde lo marcado y corregido en este capítulo">Descartar y volver a leer</button>
+            <button type="button" className="marcar__boton marcar__boton--chico" onClick={() => cambiarEstado(cap.id, e => ({ ...e, recuperado: false }))}>Listo</button>
+          </span>
         </div>}
         {est.cargando && <p className="marcar__vacio" role="status">Leyendo las páginas del capítulo…</p>}
         {est.error && <p className="marcar__vacio marcar__vacio--error" role="alert">{est.error}</p>}

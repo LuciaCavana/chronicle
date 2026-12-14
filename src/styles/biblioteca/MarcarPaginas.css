@@ -188,6 +188,7 @@
   display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px;
   background: var(--color-zona-ficha-fondo); border-bottom: 1px solid var(--color-zona-ficha); font-size: 13px;
 }
+.marcar__aviso-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
 .marcar__vacio { margin: auto; padding: 40px; color: var(--color-texto-suave); }
 .marcar__vacio--error { color: var(--color-error-texto); }
 
