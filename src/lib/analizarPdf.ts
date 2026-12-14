@@ -25,7 +25,9 @@ export type PaginaPdf = { numero: number; ancho: number; alto: number; fragmento
 
 /** Trozos de un renglón separados por un espacio grande (celdas de una tabla). */
 type Celda = { x0: number; x1: number; texto: string }
-type Renglon = { x0: number; x1: number; base: number; h: number; texto: string; celdas: Celda[]; trozos: Celda[]; pagina: number; columna: 0 | 1 | 2; sangria: number; r: number }
+type Renglon = { x0: number; x1: number; base: number; h: number; texto: string; celdas: Celda[]; trozos: Celda[]; pagina: number; columna: 0 | 1 | 2; sangria: number; r: number
+  /** Empieza con una letra capitular: es el comienzo de un párrafo (aunque siga en versalitas), nunca un título. */
+  capitular?: boolean }
 
 const mediana = (v: number[]) => {
   if (!v.length) return 0
@@ -74,7 +76,7 @@ export function armarRenglones(p: PaginaPdf, mitad = centroColumnas(p)): Omit<Re
   // Letras capitulares: una sola letra mayúscula mucho más alta que el texto y angosta, con
   // un renglón que empieza a su derecha a la altura de su parte de arriba: se pega a ese renglón.
   const hPagina = mediana(todos.map(f => f.h))
-  const esCapitular = (f: Fragmento) => /^\p{Lu}$/u.test(f.texto.trim()) && f.h >= hPagina * 2 && f.x1 - f.x0 <= f.h * 1.5
+  const esCapitular = (f: Fragmento) => /^\p{L}$/u.test(f.texto.trim()) && f.h >= hPagina * 2 && f.x1 - f.x0 <= f.h * 1.5
   type Grupo = { x0: number; x1: number; base: number; hs: number[]; partes: Fragmento[] }
   const agrupar = (lista: Fragmento[]): Grupo[] => {
     const renglones: Grupo[] = []
@@ -117,7 +119,7 @@ export function armarRenglones(p: PaginaPdf, mitad = centroColumnas(p)): Omit<Re
     return ordenados
   }
   /** El renglón más alto que empieza pegado a la derecha de la capitular, dentro de su altura. */
-  const alLado = (c: Fragmento, renglones: Grupo[], ocupados: Map<object, string>) => renglones
+  const alLado = (c: Fragmento, renglones: Grupo[], ocupados: Map<object, unknown>) => renglones
     .filter(r => mediana(r.hs) < c.h * 0.6 && !ocupados.has(r) &&
       r.x0 >= c.x1 - hPagina * 0.5 && r.x0 - c.x1 < hPagina * 2.5 &&
       r.base >= c.base - c.h - hPagina && r.base <= c.base + hPagina * 0.5)
@@ -129,10 +131,11 @@ export function armarRenglones(p: PaginaPdf, mitad = centroColumnas(p)): Omit<Re
   const previos = agrupar(resto)
   const capitulares = candidatas.filter(c => alLado(c, previos, new Map()))
   const renglones = agrupar([...resto, ...candidatas.filter(c => !capitulares.includes(c))])
-  const conCapitular = new Map<object, string>()
+  const conCapitular = new Map<object, { letra: string; x0: number }>()
   for (const c of capitulares) {
     const destino = alLado(c, renglones, conCapitular)
-    if (destino) conCapitular.set(destino, c.texto.trim())
+    // El escaneo a veces lee la capitular en minúscula («p» de «Puedes»).
+    if (destino) conCapitular.set(destino, { letra: c.texto.trim().toLocaleUpperCase('es'), x0: c.x0 })
   }
   return renglones.map(r => {
     const partes = r.partes.sort((a, b) => a.x0 - b.x0)
@@ -153,11 +156,15 @@ export function armarRenglones(p: PaginaPdf, mitad = centroColumnas(p)): Omit<Re
       texto += (texto && separada && !texto.endsWith(' ') ? ' ' : '') + parte.texto
       fin = parte.x1
     }
-    const letra = conCapitular.get(r) ?? ''
+    const cap = conCapitular.get(r)
+    const letra = cap?.letra ?? ''
     if (letra && celdas[0]) celdas[0].texto = letra + celdas[0].texto
-    return { x0: r.x0, x1: r.x1, base: r.base, h: mediana(r.hs), texto: letra + texto.replace(/\s+/g, ' ').trim(), celdas, trozos, pagina: p.numero }
+    return { x0: cap ? Math.min(r.x0, cap.x0) : r.x0, capitular: Boolean(cap), x1: r.x1, base: r.base, h: mediana(r.hs), texto: letra + texto.replace(/\s+/g, ' ').trim(), celdas, trozos, pagina: p.numero }
   })
 }
+
+/** Las correcciones del escaneo, otra vez sobre el párrafo entero: «DUNGEONS 8:» al final de un renglón y «DRAGONS» en el siguiente. */
+const entreRenglones = (t: string) => limpiarTextoEscaneado(t).texto
 
 /** Basura del escaneo: marcas de adornos y renglones sin palabras ("pa ma", "a Cc >"). */
 function esBasura(t: string): boolean {
@@ -168,6 +175,8 @@ function esBasura(t: string): boolean {
   const palabras = t.split(' ').filter(p => letras(p) > 0)
   // «50 po», «3 m»: cantidad con unidad.
   if (/\d/.test(t) && palabras.length >= 1) return false
+  // El final de una oración («de D&D.», «el DM.»): palabras cortas, pero termina en punto.
+  if (palabras.length >= 2 && /\p{L}[.!?…]["»”)]?$/u.test(t)) return false
   return t.length < 9 && palabras.every(p => letras(p) <= 2)
 }
 
@@ -377,11 +386,11 @@ export function analizarPaginas(paginas: PaginaPdf[], opciones: OpcionesAnalisis
       return
     }
     if (a.tipo === 'recuadro') {
-      const texto = a.parrafos.map(p => normalizarComienzo(unirRenglones(p))).filter(Boolean).join('\n\n')
+      const texto = a.parrafos.map(p => normalizarComienzo(entreRenglones(unirRenglones(p)))).filter(Boolean).join('\n\n')
       if (texto || a.titulo) agregar({ id: nuevoId(), tipo: 'recuadro', titulo: a.titulo, texto }, z)
       return
     }
-    const texto = normalizarComienzo(unirRenglones(a.renglones))
+    const texto = normalizarComienzo(entreRenglones(unirRenglones(a.renglones)))
     if (!texto) return
     if (a.tipo === 'colgante') {
       const lista = texto.match(LISTA)
@@ -520,7 +529,8 @@ export function analizarPaginas(paginas: PaginaPdf[], opciones: OpcionesAnalisis
   const procesar = (r: Renglon, i: number) => {
     const siguiente = flujo[i + 1]
     const anterior = flujo[i - 1]
-    const mayus = esMayusculas(r.texto)
+    // El renglón de una capitular suele seguir en versalitas («PUEDES CREAR UN PERSONAJE…»): es texto.
+    const mayus = esMayusculas(r.texto) && !r.capitular
 
     // Título del capítulo (letra muy grande).
     if (r.r >= 2.6) {
