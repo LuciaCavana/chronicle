@@ -1,8 +1,10 @@
+import { useLanguage } from '../../i18n/useLanguage'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../contexts/useAuth'
 import '../../styles/auth/BackToHome.css'
 
 export default function BackToHome() {
+  const { t } = useLanguage()
   const { session, loading } = useAuth()
 
   if (loading) return null
@@ -11,8 +13,8 @@ export default function BackToHome() {
     <Link
       to={session ? '/home' : '/login'}
       className="back-to-home"
-      title="Volver a la pantalla principal"
-      aria-label="Volver a la pantalla principal"
+      title={t('auth.backHome')}
+      aria-label={t('auth.backHome')}
     >
       <svg
         width="22"
