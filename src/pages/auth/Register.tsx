@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage'
 
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
@@ -6,6 +7,7 @@ import { useAuth } from '../../contexts/useAuth'
 import { authService } from '../../services/authService'
 
 export default function Register() {
+  const { t } = useLanguage()
   const { session } = useAuth()
 
   const [nombre, setNombre] = useState('')
@@ -27,23 +29,23 @@ export default function Register() {
     const nombreLimpio = nombre.trim()
 
     if (!nombreLimpio || nombreLimpio.length > 80) {
-      setError('El nombre debe tener entre 1 y 80 caracteres.')
+      setError(t('auth.nameInvalid'))
       return
     }
 
     const usuarioLimpio = username.trim().toLowerCase()
     if (usuarioLimpio && !/^[a-z0-9_]{3,30}$/.test(usuarioLimpio)) {
-      setError('Escribí el usuario sin @. Debe tener entre 3 y 30 caracteres: letras minúsculas, números o guion bajo.')
+      setError(t('auth.usernameInvalid'))
       return
     }
 
     if (password.length < 8) {
-      setError('La contraseña debe tener al menos 8 caracteres.')
+      setError(t('auth.passwordMin'))
       return
     }
 
     if (password !== confirmPassword) {
-      setError('Las contraseñas no coinciden.')
+      setError(t('auth.passwordMismatch'))
       return
     }
 
@@ -58,17 +60,17 @@ export default function Register() {
       )
 
       if (authError) {
-        setError(authError.message.includes('Database error') ? 'No se pudo crear el perfil. Es posible que el nombre de usuario ya esté ocupado.' : authError.message)
+        setError(authError.message.includes('Database error') ? t('auth.profileError') : t('auth.registerError'))
         return
       }
 
       setPassword('')
       setConfirmPassword('')
       setMensaje(
-        'Solicitud recibida. Revisá tu correo para confirmar tu cuenta. Si ya tenés una cuenta, intentá iniciar sesión.'
+        t('auth.registerSuccess')
       )
     } catch {
-      setError('No se pudo conectar con el servidor.')
+      setError(t('auth.serverError'))
     } finally {
       setLoading(false)
     }
@@ -81,9 +83,9 @@ export default function Register() {
   return (
     <AuthLayout>
       <form onSubmit={handleRegister}>
-        <h2>Crear cuenta</h2>
+        <h2>{t('auth.createAccount')}</h2>
 
-        <label htmlFor="nombre">Nombre visible</label>
+        <label htmlFor="nombre">{t('auth.displayName')}</label>
         <input
           id="nombre"
           type="text"
@@ -94,7 +96,7 @@ export default function Register() {
           required
         />
 
-        <label htmlFor="username">Nombre de usuario (opcional)</label>
+        <label htmlFor="username">{t('auth.optionalUsername')}</label>
         <input
           id="username"
           type="text"
@@ -102,12 +104,12 @@ export default function Register() {
           onChange={(e) => setUsername(e.target.value.toLowerCase())}
           maxLength={30}
           autoComplete="username"
-          placeholder="Ej.: ludaca (sin @)"
+          placeholder={t('auth.usernamePlaceholder')}
         />
 
-        <small>Sin @: Chronicle lo agrega automáticamente. Si lo dejás vacío, generamos un usuario.</small>
+        <small>{t('auth.usernameHelp')}</small>
 
-        <label htmlFor="email">Correo electrónico</label>
+        <label htmlFor="email">{t('auth.email')}</label>
         <input
           id="email"
           type="email"
@@ -117,7 +119,7 @@ export default function Register() {
           required
         />
 
-        <label htmlFor="password">Contraseña</label>
+        <label htmlFor="password">{t('auth.password')}</label>
         <input
           id="password"
           type="password"
@@ -129,7 +131,7 @@ export default function Register() {
         />
 
         <label htmlFor="confirmPassword">
-          Confirmar contraseña
+          {t('auth.confirmPassword')}
         </label>
         <input
           id="confirmPassword"
@@ -153,13 +155,13 @@ export default function Register() {
         )}
 
         <button type="submit" disabled={loading}>
-          {loading ? 'Registrando...' : 'Crear cuenta'}
+          {loading ? t('auth.registering') : t('auth.createAccount')}
         </button>
 
-        <p>¿Ya tenés cuenta?</p>
+        <p>{t('auth.hasAccount')}</p>
 
         <Link className="auth-link" to="/login">
-          Iniciar sesión
+          {t('auth.login')}
         </Link>
       </form>
     </AuthLayout>
