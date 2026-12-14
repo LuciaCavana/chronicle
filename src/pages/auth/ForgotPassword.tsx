@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage'
 
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
@@ -5,6 +6,7 @@ import AuthLayout from '../../components/auth/AuthLayout'
 import { authService } from '../../services/authService'
 
 export default function ForgotPassword() {
+  const { t } = useLanguage()
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
   const [mensaje, setMensaje] = useState('')
@@ -31,17 +33,17 @@ export default function ForgotPassword() {
 
       setError(
         authError.status === 429
-          ? 'Se enviaron demasiados correos. Esperá unos minutos antes de pedir otro enlace.'
-          : 'No se pudo procesar la solicitud. Intentá nuevamente más tarde.'
+          ? t('auth.rateEmail')
+          : t('auth.requestError')
       )
       return
     }
 
       setMensaje(
-        'Si existe una cuenta asociada a ese correo, recibirás un enlace para recuperar tu contraseña.'
+        t('auth.recoverySent')
       )
     } catch {
-      setError('No se pudo conectar con el servidor.')
+      setError(t('auth.serverError'))
     } finally {
       setLoading(false)
     }
@@ -50,14 +52,13 @@ export default function ForgotPassword() {
   return (
     <AuthLayout>
       <form onSubmit={handleSubmit}>
-        <h2>Recuperar contraseña</h2>
+        <h2>{t('auth.recover')}</h2>
 
         <p>
-          Ingresá tu correo electrónico y te enviaremos
-          un enlace para restablecer tu contraseña.
+          {t('auth.recoverDescription')}
         </p>
 
-        <label htmlFor="email">Correo electrónico</label>
+        <label htmlFor="email">{t('auth.email')}</label>
         <input
           id="email"
           type="email"
@@ -80,11 +81,11 @@ export default function ForgotPassword() {
         )}
 
         <button type="submit" disabled={loading}>
-          {loading ? 'Enviando...' : 'Enviar enlace'}
+          {loading ? t('auth.sending') : t('auth.sendLink')}
         </button>
 
         <Link className="auth-link" to="/login">
-          Volver al inicio de sesión
+          {t('auth.backLogin')}
         </Link>
       </form>
     </AuthLayout>
