@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AuthLayout from '../../components/auth/AuthLayout'
@@ -7,6 +8,7 @@ import { errorEnlaceAuth } from '../../lib/supabase'
 import BackToHome from '../../components/auth/BackToHome'
 
 export default function ResetPassword() {
+  const { t } = useLanguage()
   const {
   session,
   loading: verificando,
@@ -27,12 +29,12 @@ export default function ResetPassword() {
     setError('')
 
     if (password.length < 8) {
-      setError('La contraseña debe tener al menos 8 caracteres.')
+      setError(t('auth.passwordMin'))
       return
     }
 
     if (password !== confirmPassword) {
-      setError('Las contraseñas no coinciden.')
+      setError(t('auth.passwordMismatch'))
       return
     }
 
@@ -43,7 +45,7 @@ export default function ResetPassword() {
         await authService.updatePassword(password)
 
       if (authError) {
-        setError(mensajeErrorContrasena(authError.code))
+        setError(mensajeErrorContrasena(t, authError.code))
         return
       }
       finishPasswordRecovery()
@@ -52,14 +54,14 @@ export default function ResetPassword() {
 
       if (logoutError) {
         setError(
-          'Contraseña actualizada, pero no se pudo cerrar la sesión.'
+          t('auth.logoutError')
         )
         return
       }
 
       navigate('/login', { replace: true })
     } catch {
-      setError('No se pudo conectar con el servidor.')
+      setError(t('auth.serverError'))
     } finally {
       setLoading(false)
     }
@@ -70,7 +72,7 @@ export default function ResetPassword() {
       <AuthLayout>
         <BackToHome />
         {/* Contenido actual de la pantalla */}
-        <p>Verificando enlace...</p>
+        <p>{t('auth.checkingLink')}</p>
       </AuthLayout>
     )
   }
@@ -78,13 +80,12 @@ if (session && !isPasswordRecovery) {
   return (
     <AuthLayout>
       <BackToHome />
-      <h2>Enlace de recuperación no reconocido</h2>
+      <h2>{t('auth.unrecognizedLink')}</h2>
       <p>
-        No se pudo confirmar que esta sesión provenga
-        de un enlace de recuperación de contraseña.
+        {t('auth.unrecognizedDescription')}
       </p>
       <Link className="auth-link" to="/forgot-password">
-        Solicitar otro enlace
+        {t('auth.requestLink')}
       </Link>
     </AuthLayout>
   )
@@ -94,15 +95,15 @@ if (session && !isPasswordRecovery) {
     return (
       <AuthLayout>
         <BackToHome />
-        <h2>Enlace no disponible</h2>
+        <h2>{t('auth.unavailableLink')}</h2>
         <p>
           {errorEnlaceAuth === 'otp_expired'
-            ? 'El enlace expiró o ya fue utilizado. Solicitá uno nuevo.'
-            : 'El enlace es inválido, expiró o ya fue utilizado. Solicitá uno nuevo.'}
+            ? t('auth.expiredLink')
+            : t('auth.invalidLink')}
         </p>
 
         <Link className="auth-link" to="/forgot-password">
-          Solicitar otro enlace
+          {t('auth.requestLink')}
         </Link>
       </AuthLayout>
     )
@@ -112,10 +113,10 @@ if (session && !isPasswordRecovery) {
     <AuthLayout>
       <BackToHome />
       <form onSubmit={handleSubmit}>
-        <h2>Nueva contraseña</h2>
+        <h2>{t('auth.newPassword')}</h2>
 
         <label htmlFor="password">
-          Nueva contraseña
+          {t('auth.newPassword')}
         </label>
         <input
           id="password"
@@ -128,7 +129,7 @@ if (session && !isPasswordRecovery) {
         />
 
         <label htmlFor="confirmPassword">
-          Confirmar contraseña
+          {t('auth.confirmPassword')}
         </label>
         <input
           id="confirmPassword"
@@ -146,25 +147,25 @@ if (session && !isPasswordRecovery) {
         )}
 
         <button type="submit" disabled={loading}>
-          {loading ? 'Actualizando...' : 'Guardar contraseña'}
+          {loading ? t('auth.updating') : t('auth.savePassword')}
         </button>
       </form>
     </AuthLayout>
   )
 }
 
-function mensajeErrorContrasena(codigo?: string) {
+function mensajeErrorContrasena(t: ReturnType<typeof useLanguage>['t'], codigo?: string) {
   switch (codigo) {
     case 'same_password':
-      return 'La nueva contraseña tiene que ser distinta de la anterior.'
+      return t('auth.samePassword')
     case 'weak_password':
-      return 'La contraseña es demasiado débil o aparece en filtraciones conocidas. Elegí otra.'
+      return t('auth.weakPassword')
     case 'session_not_found':
     case 'session_expired':
-      return 'El enlace de recuperación expiró. Solicitá uno nuevo.'
+      return t('auth.expiredRecovery')
     case 'over_request_rate_limit':
-      return 'Demasiados intentos. Esperá unos minutos y volvé a intentar.'
+      return t('auth.rateAttempts')
     default:
-      return 'No se pudo actualizar la contraseña.'
+      return t('auth.updateError')
   }
 }
