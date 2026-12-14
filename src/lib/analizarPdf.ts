@@ -159,7 +159,18 @@ export function armarRenglones(p: PaginaPdf, mitad = centroColumnas(p)): Omit<Re
     const cap = conCapitular.get(r)
     const letra = cap?.letra ?? ''
     if (letra && celdas[0]) celdas[0].texto = letra + celdas[0].texto
-    return { x0: cap ? Math.min(r.x0, cap.x0) : r.x0, capitular: Boolean(cap), x1: r.x1, base: r.base, h: mediana(r.hs), texto: letra + texto.replace(/\s+/g, ' ').trim(), celdas, trozos, pagina: p.numero }
+    let final = letra + texto.replace(/\s+/g, ' ').trim()
+    // Capitular que el escaneo no leyó como letra grande: una letra sola y, pegada, una palabra en
+    // versalitas («p UEDES CREAR…»). «a», «e», «o», «u» e «y» pueden ser palabras: esas solo si la
+    // letra es más alta que el resto del renglón.
+    const suelta = !cap ? final.match(/^(\p{L}) (?=\p{Lu}{2,})/u) : null
+    const masAlta = partes.length > 1 && /^\p{L}$/u.test(partes[0].texto.trim()) && partes[0].h >= mediana(partes.slice(1).map(x => x.h)) * 1.4
+    const capitularSuelta = Boolean(suelta && (!/^[aeouy]$/iu.test(suelta[1]) || masAlta))
+    if (suelta && capitularSuelta) {
+      final = suelta[1].toLocaleUpperCase('es') + final.slice(2)
+      if (celdas[0]) celdas[0].texto = celdas[0].texto.replace(/^\p{L} /u, suelta[1].toLocaleUpperCase('es'))
+    }
+    return { x0: cap ? Math.min(r.x0, cap.x0) : r.x0, capitular: Boolean(cap) || capitularSuelta, x1: r.x1, base: r.base, h: mediana(r.hs), texto: final, celdas, trozos, pagina: p.numero }
   })
 }
 
