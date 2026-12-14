@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, ClipboardPaste, FileUp, Layers, Plus, Trash2, X } from 'lucide-react'
+import { leerSesion } from '../../../lib/sesionImportacion'
 import {
   CATEGORIAS_FICHAS, TIPOS_BLOQUE, convertirBloque, nuevoBloque, nuevoCapitulo, textoBloque,
   type Bloque, type Capitulo, type TipoBloque,
@@ -21,6 +22,8 @@ type Props = {
   existentes: Existentes
   /** Crea o completa fichas reconocidas al importar. */
   onAplicarFichas: (cambios: CambioFicha[]) => void
+  /** Identifica el borrador, para retomar una importación desde PDF después de actualizar la pestaña. */
+  claveImportacion?: string
 }
 
 const mover = <T,>(lista: T[], desde: number, hasta: number) => {
@@ -32,10 +35,17 @@ const mover = <T,>(lista: T[], desde: number, hasta: number) => {
 }
 
 /** Capítulos del libro: orden, texto por bloques, fichas ubicadas y "Pegar desde el libro". */
-export default function EditorCapitulos({ capitulos, onChange, fichas, soloLectura, existentes, onAplicarFichas }: Props) {
+export default function EditorCapitulos({ capitulos, onChange, fichas, soloLectura, existentes, onAplicarFichas, claveImportacion }: Props) {
   const [seleccion, setSeleccion] = useState<string | null>(capitulos[0]?.id ?? null)
   const [pegando, setPegando] = useState(false)
   const [importando, setImportando] = useState(false)
+  // Si había una importación en curso (se actualizó la pestaña), se vuelve a abrir sola.
+  useEffect(() => {
+    if (!claveImportacion || soloLectura) return
+    let activo = true
+    void leerSesion(claveImportacion).then(sesion => { if (activo && sesion) setImportando(true) })
+    return () => { activo = false }
+  }, [claveImportacion, soloLectura])
   // Borrar un capítulo pide dos toques: el primero arma el botón, el segundo borra.
   const [porBorrar, setPorBorrar] = useState<string | null>(null)
   useEffect(() => {
@@ -108,7 +118,7 @@ export default function EditorCapitulos({ capitulos, onChange, fichas, soloLectu
       </>}
     </aside>
 
-    {importando && !soloLectura ? <ImportarPdf existentes={existentes} onCancelar={() => setImportando(false)}
+    {importando && !soloLectura ? <ImportarPdf existentes={existentes} onCancelar={() => setImportando(false)} claveSesion={claveImportacion}
       onAgregar={(nuevos, cambios) => {
         if (cambios.length) onAplicarFichas(cambios)
         // Un capítulo que ya está en el libro (se volvió a revisar en la página) se reemplaza en su lugar.

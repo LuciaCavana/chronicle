@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { FileUp, ListTree } from 'lucide-react'
 import { abrirPdf, type PdfAbierto } from '../../../lib/importarPdf'
 import { analizarIndice, paginasDeCapitulos, type IndiceLibro } from '../../../lib/indicePdf'
@@ -7,6 +7,7 @@ import type { Existentes } from '../../../lib/conciliarFichas'
 import type { CambioFicha } from '../../../lib/zonasPdf'
 import MarcarPaginas, { type CapituloImportar } from './MarcarPaginas'
 import CampoNumero from '../../../components/shared/CampoNumero'
+import { borrarSesion, guardarSesion, leerSesion } from '../../../lib/sesionImportacion'
 
 export type { CambioFicha } from '../../../lib/zonasPdf'
 type Props = {
@@ -14,6 +15,8 @@ type Props = {
   existentes: Existentes
   onAgregar: (capitulos: Capitulo[], fichas: CambioFicha[]) => void
   onCancelar: () => void
+  /** Identifica el borrador: la importación en curso se guarda en este navegador con esta clave. */
+  claveSesion?: string
 }
 
 /** Un rango de páginas a partir de lo escrito: dentro del PDF y con «hasta» no menor que «desde». */
@@ -31,7 +34,7 @@ const PAGINAS_INDICE = 30
  * importa por capítulos (cada uno con sus páginas y su nombre); si no, por rango de páginas.
  * Cada capítulo se revisa marcando en la página (MarcarPaginas).
  */
-export default function ImportarPdf({ existentes, onAgregar, onCancelar }: Props) {
+export default function ImportarPdf({ existentes, onAgregar, onCancelar, claveSesion }: Props) {
   const [pdf, setPdf] = useState<PdfAbierto | null>(null)
   const [nombre, setNombre] = useState('')
   const [indice, setIndice] = useState<IndiceLibro | null>(null)
@@ -63,8 +66,29 @@ export default function ImportarPdf({ existentes, onAgregar, onCancelar }: Props
   useEffect(() => { pdfActual.current = pdf }, [pdf])
   useEffect(() => () => { cerrado.current = true; void pdfActual.current?.cerrar() }, [])
 
-  async function elegirArchivo(archivo: File | undefined) {
-    if (!archivo) return
+  // Posición en la revisión (capítulo y página) para retomar después de actualizar la pestaña.
+  const [inicio, setInicio] = useState<{ capituloActual?: string; pagina?: number } | null>(null)
+  const retomado = useRef(false)
+  useEffect(() => {
+    if (!claveSesion || retomado.current) return
+    retomado.current = true
+    void (async () => {
+      const sesion = await leerSesion(claveSesion)
+      if (!sesion || cerrado.current) return
+      const archivo = new File([sesion.archivo], sesion.nombre, { type: 'application/pdf' })
+      if (!(await elegirArchivo(archivo, false))) return
+      if (sesion.capitulos?.length) {
+        setInicio({ capituloActual: sesion.capituloActual, pagina: sesion.pagina })
+        setMarcando({ clave: sesion.capitulos.map(c => `${c.id}:${c.desde}-${c.hasta}`).join('|'), capitulos: sesion.capitulos })
+        setAbierta(sesion.abierta !== false)
+      }
+    })()
+  // Solo al abrir la importación.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claveSesion])
+
+  async function elegirArchivo(archivo: File | undefined, guardar = true): Promise<boolean> {
+    if (!archivo) return false
     setError(''); setIndice(null); setMarcando(null); setAbierta(false); setEstado('abriendo'); setNombre(archivo.name); setProgreso({ hechas: 0, total: 0 })
     try {
       if (archivo.type && archivo.type !== 'application/pdf') throw new Error('El archivo tiene que ser un PDF.')
@@ -81,9 +105,13 @@ export default function ImportarPdf({ existentes, onAgregar, onCancelar }: Props
       setModo(encontrado ? 'indice' : 'paginas')
       setElegidosIndice(new Set(encontrado?.capitulos.map(c => c.id) ?? []))
       setEstado('inicio')
+      // Una copia del PDF queda en este navegador para retomar si se actualiza la pestaña.
+      if (guardar && claveSesion) void guardarSesion(claveSesion, { archivo, nombre: archivo.name, capitulos: undefined, abierta: false })
+      return true
     } catch (e) {
       setPdf(null); setEstado('inicio')
       setError(e instanceof Error && e.message ? e.message : 'No se pudo abrir el PDF.')
+      return false
     }
   }
 
@@ -114,8 +142,20 @@ export default function ImportarPdf({ existentes, onAgregar, onCancelar }: Props
   function abrir(capitulos: CapituloImportar[]) {
     const clave = capitulos.map(c => `${c.id}:${c.desde}-${c.hasta}`).join('|')
     // Si son los mismos capítulos, se retoma lo marcado.
-    if (marcando?.clave !== clave) setMarcando({ clave, capitulos })
+    if (marcando?.clave !== clave) { setMarcando({ clave, capitulos }); setInicio(null) }
     setAbierta(true)
+    if (claveSesion) void guardarSesion(claveSesion, { capitulos, abierta: true, ...(marcando?.clave !== clave ? { capituloActual: undefined, pagina: undefined } : {}) })
+  }
+  const abrirRevision = (valor: boolean) => {
+    setAbierta(valor)
+    if (claveSesion) void guardarSesion(claveSesion, { abierta: valor })
+  }
+  const guardarPosicion = useCallback((capituloActual: string, pagina: number) => {
+    if (claveSesion) void guardarSesion(claveSesion, { capituloActual, pagina })
+  }, [claveSesion])
+  const cancelar = () => {
+    if (claveSesion) void borrarSesion(claveSesion)
+    onCancelar()
   }
   function porIndice() {
     if (!pdf || !indice) return
@@ -203,14 +243,16 @@ export default function ImportarPdf({ existentes, onAgregar, onCancelar }: Props
 
     {marcando && !abierta && <div className="capitulos__retomar" role="status">
       <span>Lo que marcaste se conserva mientras no cierres la importación.</span>
-      <button type="button" className="capitulos__primario" onClick={() => setAbierta(true)}>Seguir revisando</button>
+      <button type="button" className="capitulos__primario" onClick={() => abrirRevision(true)}>Seguir revisando</button>
     </div>}
 
     {marcando && pdf && <MarcarPaginas key={marcando.clave} oculta={!abierta} archivo={nombre} pdf={pdf} capitulos={marcando.capitulos}
-      desfase={indice?.desfase ?? null} existentes={existentes} onAgregar={onAgregar} onCerrar={() => setAbierta(false)} />}
+      desfase={indice?.desfase ?? null} existentes={existentes} onAgregar={onAgregar} onCerrar={() => abrirRevision(false)}
+      inicio={inicio ?? undefined}
+      onPosicion={claveSesion ? guardarPosicion : undefined} />}
 
     <div className="capitulos__acciones">
-      <button type="button" onClick={onCancelar}>Cerrar la importación</button>
+      <button type="button" onClick={cancelar}>Cerrar la importación</button>
     </div>
   </section>
 }

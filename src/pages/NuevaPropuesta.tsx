@@ -44,6 +44,7 @@ import {
 import BasadoEnLibro from '../components/biblioteca/BasadoEnLibro'
 import EditorCapitulos, { type FichasDisponibles } from '../components/biblioteca/capitulos/EditorCapitulos'
 import type { CambioFicha } from '../components/biblioteca/capitulos/ImportarPdf'
+import { leerSesion } from '../lib/sesionImportacion'
 import type { Existentes } from '../lib/conciliarFichas'
 import { leerCapitulos, type Capitulo } from '../types/capitulo'
 
@@ -234,6 +235,13 @@ export default function NuevaPropuesta() {
   // Vista del editor: 'datos', 'contenido', 'revisar' o 'cat:<categoría>'.
   // El editor siempre abre en los datos del libro, sea un borrador nuevo o uno existente.
   const [vista, setVista] = useState('datos')
+  // Si había una importación desde PDF en curso (se actualizó la pestaña), se abre en Capítulos para retomarla.
+  const claveImportacion = propuestaId ? `borrador:${propuestaId}` : libroId ? `libro:${libroId}` : 'nuevo'
+  useEffect(() => {
+    let activo = true
+    void leerSesion(claveImportacion).then(sesion => { if (activo && sesion) setVista('capitulos') })
+    return () => { activo = false }
+  }, [claveImportacion])
   const currentStep = vista === 'datos' ? 1 : vista === 'revisar' ? 3 : 2
   // En celular el índice es la primera pantalla.
   const [indiceMovil, setIndiceMovil] = useState(true)
@@ -1269,7 +1277,7 @@ export default function NuevaPropuesta() {
                 </div>
                 <EditorCapitulos capitulos={capitulos} onChange={setCapitulos} fichas={fichasDisponibles} soloLectura={!puedeEditar}
                   existentes={{ conjuros, dotes, trasfondos, especies, criaturas, clases, subclases, objetos } as unknown as Existentes}
-                  onAplicarFichas={aplicarFichasImportadas} />
+                  onAplicarFichas={aplicarFichasImportadas} claveImportacion={claveImportacion} />
               </>
             ) : editingCaracteristicaId !== null ? (
               <section className="nueva-propuesta-panel">

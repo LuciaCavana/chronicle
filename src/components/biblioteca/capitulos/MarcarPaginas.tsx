@@ -34,6 +34,10 @@ type Props = {
   oculta?: boolean
   onAgregar: (capitulos: Capitulo[], cambios: CambioFicha[]) => void
   onCerrar: () => void
+  /** Dónde retomar (después de actualizar la pestaña). */
+  inicio?: { capituloActual?: string; pagina?: number }
+  /** Avisa el capítulo y la página que se están viendo (para retomar ahí). */
+  onPosicion?: (capituloActual: string, pagina: number) => void
 }
 
 /** Lo trabajado en cada capítulo. */
@@ -79,12 +83,22 @@ const claveFicha = (f: FichaDetectada) => `${f.categoria}:${f.nombre.toLowerCase
  * texto, recuadro, tabla, ficha o ignorar); se tocan para cambiarlas y se arrastra para marcar
  * nuevas. A la derecha se ve cómo queda la página en el libro.
  */
-export default function MarcarPaginas({ archivo, pdf, capitulos, desfase, existentes, oculta, onAgregar, onCerrar }: Props) {
-  const [capId, setCapId] = useState(capitulos[0]?.id ?? '')
+export default function MarcarPaginas({ archivo, pdf, capitulos, desfase, existentes, oculta, onAgregar, onCerrar, inicio, onPosicion }: Props) {
+  const capInicial = capitulos.find(c => c.id === inicio?.capituloActual) ?? capitulos[0]
+  const [capId, setCapId] = useState(capInicial?.id ?? '')
   const [estados, setEstados] = useState<Record<string, Estado>>(() => Object.fromEntries(capitulos.map(c => [c.id, {
     desde: c.desde, hasta: c.hasta, paginas: null, zonas: [], revisadas: new Set(), delLibro: {}, cargarTexto: {}, agregado: false, cargando: false, error: '',
   }])))
-  const [pagina, setPagina] = useState(capitulos[0]?.desde ?? 1)
+  const [pagina, setPagina] = useState(() => {
+    const p = inicio?.pagina
+    return capInicial && p && p >= capInicial.desde && p <= capInicial.hasta ? p : capInicial?.desde ?? 1
+  })
+  // Guarda dónde se está (medio segundo después de moverse).
+  useEffect(() => {
+    if (!onPosicion || !capId) return
+    const t = window.setTimeout(() => onPosicion(capId, pagina), 500)
+    return () => window.clearTimeout(t)
+  }, [capId, pagina, onPosicion])
   const [zonaSel, setZonaSel] = useState<string | null>(null)
   // Marcar un campo de una ficha en la página: el próximo recuadro que se dibuje da su valor.
   const [campoAMarcar, setCampoAMarcar] = useState<{ zona: string; campo: CampoRevision } | null>(null)
