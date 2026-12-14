@@ -51,6 +51,8 @@ type Estado = {
   agregado: boolean
   cargando: boolean
   error: string
+  /** Id del capítulo en el libro, si ya se agregó: «Actualizar en el libro» lo reemplaza en vez de duplicarlo. */
+  capituloId?: string
   /** Se recuperó lo marcado antes en este navegador (al actualizar la pestaña, por ejemplo). */
   recuperado?: boolean
 }
@@ -135,7 +137,7 @@ export default function MarcarPaginas({ archivo, pdf, capitulos, desfase, existe
         const guardado = leerMarcado(claveMarcado(archivo, cap.titulo, est.desde, est.hasta))
         cambiarEstado(id, e => ({ ...e, paginas: new Map(leidas.map(p => [p.numero, p])), medidas, cargando: false,
           ...(guardado ? {
-            zonas: guardado.zonas, revisadas: new Set(guardado.revisadas), agregado: guardado.agregado, cargarTexto: guardado.cargarTexto,
+            zonas: guardado.zonas, revisadas: new Set(guardado.revisadas), agregado: guardado.agregado, capituloId: guardado.capituloId, cargarTexto: guardado.cargarTexto,
             delLibro: Object.fromEntries(Object.entries(guardado.delLibro).map(([k, v]) => [k, new Set(v)])), recuperado: true,
           } : { zonas }) }))
       } catch {
@@ -150,16 +152,16 @@ export default function MarcarPaginas({ archivo, pdf, capitulos, desfase, existe
   useEffect(() => {
     if (!est.paginas || !est.zonas.length) return
     const t = window.setTimeout(() => guardarMarcado(claveCap, {
-      zonas: est.zonas, revisadas: [...est.revisadas], agregado: est.agregado, cargarTexto: est.cargarTexto,
+      zonas: est.zonas, revisadas: [...est.revisadas], agregado: est.agregado, capituloId: est.capituloId, cargarTexto: est.cargarTexto,
       delLibro: Object.fromEntries(Object.entries(est.delLibro).map(([k, v]) => [k, [...v]])),
     }), 500)
     return () => window.clearTimeout(t)
-  }, [claveCap, est.paginas, est.zonas, est.revisadas, est.agregado, est.cargarTexto, est.delLibro])
+  }, [claveCap, est.paginas, est.zonas, est.revisadas, est.agregado, est.capituloId, est.cargarTexto, est.delLibro])
   /** Descarta lo recuperado y vuelve a leer el capítulo desde el PDF. */
   const empezarDeNuevo = () => {
     borrarMarcado(claveCap)
     setZonaSel(null)
-    cambiarEstado(cap.id, e => ({ ...e, paginas: null, zonas: [], revisadas: new Set(), delLibro: {}, cargarTexto: {}, agregado: false, recuperado: false }))
+    cambiarEstado(cap.id, e => ({ ...e, paginas: null, zonas: [], revisadas: new Set(), delLibro: {}, cargarTexto: {}, agregado: false, capituloId: undefined, recuperado: false }))
   }
 
   const ctx = useMemo(() => ({ medidas: est.medidas, secciones: cap.secciones }), [est.medidas, cap.secciones])
@@ -185,7 +187,8 @@ export default function MarcarPaginas({ archivo, pdf, capitulos, desfase, existe
   const faltan = cap.secciones.filter(s => !est.zonas.some(z => (z.tipo === 'titulo' || z.tipo === 'subtitulo') && z.bloques.some(b => 'texto' in b && parecido(b.texto, s.texto) >= 0.8)))
 
   // ---------- Cambios en las zonas ----------
-  const cambiarZonas = (cambio: (zs: Zona[]) => Zona[]) => cambiarEstado(cap.id, e => ({ ...e, zonas: cambio(e.zonas) }))
+  // Un cambio después de agregar el capítulo habilita «Actualizar en el libro».
+  const cambiarZonas = (cambio: (zs: Zona[]) => Zona[]) => cambiarEstado(cap.id, e => ({ ...e, zonas: cambio(e.zonas), agregado: false }))
   const leer = (z: Zona): Zona => {
     const p = est.paginas?.get(z.pagina)
     return p && z.tipo !== 'ficha' ? { ...z, ...leerZona(p, z, ctx), editada: false } : { ...z, bloques: [], editada: false }
@@ -284,10 +287,12 @@ export default function MarcarPaginas({ archivo, pdf, capitulos, desfase, existe
     // Importado por páginas: el título es el primero que se marcó.
     const primerTitulo = est.zonas.find(z => z.tipo === 'titulo')?.bloques[0]
     const titulo = armado.capitulo.titulo || (primerTitulo && 'texto' in primerTitulo ? primerTitulo.texto : '') || `Páginas ${est.desde}–${est.hasta}`
-    const base = { ...armado.capitulo, id: nuevoId(), titulo, bloques: armado.capitulo.titulo ? armado.capitulo.bloques : armado.capitulo.bloques.filter(b => b !== primerTitulo && !(b.tipo === 'titulo' && primerTitulo && 'texto' in primerTitulo && b.texto === primerTitulo.texto)) }
+    // Si ya se agregó, se reemplaza ese mismo capítulo del libro.
+    const id = est.capituloId ?? nuevoId()
+    const base = { ...armado.capitulo, id, titulo, bloques: armado.capitulo.titulo ? armado.capitulo.bloques : armado.capitulo.bloques.filter(b => b !== primerTitulo && !(b.tipo === 'titulo' && primerTitulo && 'texto' in primerTitulo && b.texto === primerTitulo.texto)) }
     const { capitulo, cambios } = finalizarCapitulo(base, armado.fichas, cargarFicha, est.delLibro, existentes)
     onAgregar([capitulo], cambios)
-    cambiarEstado(cap.id, e => ({ ...e, agregado: true }))
+    cambiarEstado(cap.id, e => ({ ...e, agregado: true, capituloId: id }))
   }
   const cambiarRango = () => {
     if (!rango) return
@@ -328,8 +333,9 @@ export default function MarcarPaginas({ archivo, pdf, capitulos, desfase, existe
       </div>
       <span className="marcar__progreso">{est.revisadas.size} de {totalPaginas} páginas revisadas · {cargadas} {cargadas === 1 ? 'ficha' : 'fichas'}</span>
       <button type="button" className="marcar__boton" onClick={onCerrar}>Cerrar</button>
-      <button type="button" className="marcar__boton marcar__boton--primario" disabled={!armado || est.agregado} onClick={agregar}>
-        {est.agregado ? <><Check size={16} aria-hidden="true" />Agregado al libro</> : `Agregar ${cap.etiqueta ? cap.etiqueta.toLowerCase() : 'capítulo'} al libro`}
+      <button type="button" className="marcar__boton marcar__boton--primario" disabled={!armado || est.agregado} onClick={agregar}
+        title={est.capituloId && !est.agregado ? 'Reemplaza el capítulo en el libro con lo marcado acá. Lo que hayas cambiado en ese capítulo desde el editor del libro se pisa.' : undefined}>
+        {est.agregado ? <><Check size={16} aria-hidden="true" />Agregado al libro</> : est.capituloId ? 'Actualizar en el libro' : `Agregar ${cap.etiqueta ? cap.etiqueta.toLowerCase() : 'capítulo'} al libro`}
       </button>
     </header>
 
@@ -563,21 +569,52 @@ export default function MarcarPaginas({ archivo, pdf, capitulos, desfase, existe
 
   function panelTabla(z: Zona) {
     const b = z.bloques[0]?.tipo === 'tabla' ? z.bloques[0] : null
+    const guardarTabla = (columnas: string[], filas: string[][]) =>
+      editarBloques(z, [{ ...(b ?? { id: nuevoId(), tipo: 'tabla' as const, titulo: '' }), columnas, filas }])
     const cambiarCelda = (fila: number, col: number, valor: string) => {
       if (!b) return
-      if (fila < 0) editarBloques(z, [{ ...b, columnas: b.columnas.map((c, i) => (i === col ? valor : c)) }])
-      else editarBloques(z, [{ ...b, filas: b.filas.map((f, i) => (i === fila ? f.map((c, j) => (j === col ? valor : c)) : f)) }])
+      if (fila < 0) guardarTabla(b.columnas.map((c, i) => (i === col ? valor : c)), b.filas)
+      else guardarTabla(b.columnas, b.filas.map((f, i) => (i === fila ? f.map((c, j) => (j === col ? valor : c)) : f)))
     }
+    // Filas y columnas a mano (para lo que el escaneo no separó bien).
+    const vacia = (n: number) => Array.from({ length: n }, () => '')
+    const agregarFila = (despues: number) => b && guardarTabla(b.columnas, [...b.filas.slice(0, despues + 1), vacia(b.columnas.length), ...b.filas.slice(despues + 1)])
+    const quitarFila = (i: number) => b && guardarTabla(b.columnas, b.filas.filter((_, k) => k !== i))
+    const agregarColumna = (despues: number) => b && guardarTabla(
+      [...b.columnas.slice(0, despues + 1), '', ...b.columnas.slice(despues + 1)],
+      b.filas.map(f => [...f.slice(0, despues + 1), '', ...f.slice(despues + 1)]))
+    const quitarColumna = (j: number) => b && b.columnas.length > 1 && guardarTabla(b.columnas.filter((_, k) => k !== j), b.filas.map(f => f.filter((_, k) => k !== j)))
     return <>
       <p className="marcar__ayuda">Las líneas verdes de la página son los cortes de columna: arrastralas para ajustarlas, doble clic en la tabla agrega una y la × la quita. La tabla se vuelve a leer sola.</p>
       {b && <TextoEditable etiqueta="Título de la tabla" valor={b.titulo} filas={1} onCambiar={t => editarBloques(z, [{ ...b, titulo: t }])} />}
       <label className="marcar__casilla"><input type="checkbox" checked={!z.sinEncabezado} onChange={() => reemplazar(leer({ ...z, sinEncabezado: !z.sinEncabezado }))} />La primera fila es el encabezado</label>
-      {b ? <div className="marcar__tabla-caja">
-        <table className="marcar__tabla">
-          <thead><tr>{b.columnas.map((c, i) => <th key={i} scope="col"><Celda valor={c} etiqueta={`Encabezado ${i + 1}`} onCambiar={v => cambiarCelda(-1, i, v)} /></th>)}</tr></thead>
-          <tbody>{b.filas.map((f, i) => <tr key={i}>{f.map((c, j) => <td key={j}><Celda valor={c} etiqueta={`Fila ${i + 1}, columna ${j + 1}`} onCambiar={v => cambiarCelda(i, j, v)} /></td>)}</tr>)}</tbody>
-        </table>
-      </div> : <p className="marcar__ayuda">No se leyó ninguna fila.</p>}
+      {b ? <>
+        <div className="marcar__tabla-caja">
+          <table className="marcar__tabla">
+            <thead>
+              <tr className="marcar__tabla-acciones">{b.columnas.map((_, i) => <th key={i}>
+                <button type="button" className="marcar__tabla-boton" title="Agregar una columna a la derecha" aria-label={`Agregar una columna después de la ${i + 1}`} onClick={() => agregarColumna(i)}><Plus size={13} aria-hidden="true" /></button>
+                <button type="button" className="marcar__tabla-boton marcar__tabla-boton--quitar" title="Quitar esta columna" aria-label={`Quitar la columna ${i + 1}`} disabled={b.columnas.length < 2} onClick={() => quitarColumna(i)}><X size={13} aria-hidden="true" /></button>
+              </th>)}<th aria-hidden="true" /></tr>
+              <tr>{b.columnas.map((c, i) => <th key={i} scope="col"><Celda valor={c} etiqueta={`Encabezado ${i + 1}`} onCambiar={v => cambiarCelda(-1, i, v)} /></th>)}<th aria-hidden="true" /></tr>
+            </thead>
+            <tbody>{b.filas.map((f, i) => <tr key={i}>
+              {f.map((c, j) => <td key={j}><Celda valor={c} etiqueta={`Fila ${i + 1}, columna ${j + 1}`} onCambiar={v => cambiarCelda(i, j, v)} /></td>)}
+              <td className="marcar__tabla-fila-acciones">
+                <button type="button" className="marcar__tabla-boton" title="Agregar una fila abajo" aria-label={`Agregar una fila después de la ${i + 1}`} onClick={() => agregarFila(i)}><Plus size={13} aria-hidden="true" /></button>
+                <button type="button" className="marcar__tabla-boton marcar__tabla-boton--quitar" title="Quitar esta fila" aria-label={`Quitar la fila ${i + 1}`} onClick={() => quitarFila(i)}><X size={13} aria-hidden="true" /></button>
+              </td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+        <div className="marcar__tabla-agregar">
+          <button type="button" className="marcar__boton marcar__boton--chico" onClick={() => agregarFila(b.filas.length - 1)}><Plus size={14} aria-hidden="true" />Fila al final</button>
+          <button type="button" className="marcar__boton marcar__boton--chico" onClick={() => agregarColumna(b.columnas.length - 1)}><Plus size={14} aria-hidden="true" />Columna al final</button>
+        </div>
+      </> : <>
+        <p className="marcar__ayuda">No se leyó ninguna fila.</p>
+        <button type="button" className="marcar__boton marcar__boton--chico" onClick={() => guardarTabla(['', ''], [['', '']])}><Plus size={14} aria-hidden="true" />Armar la tabla a mano</button>
+      </>}
       <p className="marcar__ayuda">Si la tabla sigue en otra columna o página, marcala ahí también como «Tabla»: se unen solas si tienen las mismas columnas.</p>
     </>
   }
@@ -598,7 +635,7 @@ export default function MarcarPaginas({ archivo, pdf, capitulos, desfase, existe
     const elegirDiferencia = (ruta: string, usarLibro: boolean) => cambiarEstado(cap.id, e => {
       const s = new Set(e.delLibro[ficha.id] ?? [])
       if (usarLibro) s.add(ruta); else s.delete(ruta)
-      return { ...e, delLibro: { ...e.delLibro, [ficha.id]: s } }
+      return { ...e, delLibro: { ...e.delLibro, [ficha.id]: s }, agregado: false }
     })
     return <>
       <div className="marcar__chips">
@@ -671,7 +708,7 @@ export default function MarcarPaginas({ archivo, pdf, capitulos, desfase, existe
             const z = est.zonas.find(x => x.id === f.id)
             return <li key={f.id}>
               <label className="marcar__casilla">
-                <input type="checkbox" checked={cargarFicha(f)} onChange={() => (z ? reemplazar({ ...z, cargar: !cargarFicha(f) }) : cambiarEstado(cap.id, e => ({ ...e, cargarTexto: { ...e.cargarTexto, [claveFicha(f)]: !cargarFicha(f) } })))} />
+                <input type="checkbox" checked={cargarFicha(f)} onChange={() => (z ? reemplazar({ ...z, cargar: !cargarFicha(f) }) : cambiarEstado(cap.id, e => ({ ...e, cargarTexto: { ...e.cargarTexto, [claveFicha(f)]: !cargarFicha(f) }, agregado: false })))} />
                 <span>{/^Sin nombre \(/.test(f.nombre) ? 'Sin nombre' : f.nombre} · {UNA[f.categoria]}{f.dudas.length ? ' ⚠' : ''}</span>
               </label>
               {z && <button type="button" className="marcar__enlace" onClick={() => { setPagina(z.pagina); setZonaSel(z.id) }}>Ver</button>}

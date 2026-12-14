@@ -109,7 +109,13 @@ export default function EditorCapitulos({ capitulos, onChange, fichas, soloLectu
     </aside>
 
     {importando && !soloLectura ? <ImportarPdf existentes={existentes} onCancelar={() => setImportando(false)}
-      onAgregar={(nuevos, cambios) => { if (cambios.length) onAplicarFichas(cambios); onChange([...capitulos, ...nuevos]); if (nuevos[0]) setSeleccion(nuevos[0].id) }} />
+      onAgregar={(nuevos, cambios) => {
+        if (cambios.length) onAplicarFichas(cambios)
+        // Un capítulo que ya está en el libro (se volvió a revisar en la página) se reemplaza en su lugar.
+        const ids = new Set(capitulos.map(c => c.id))
+        onChange([...capitulos.map(c => nuevos.find(n => n.id === c.id) ?? c), ...nuevos.filter(n => !ids.has(n.id))])
+        if (nuevos[0]) setSeleccion(nuevos[0].id)
+      }} />
     : actual ? <section className="capitulos__capitulo" aria-label="Capítulo seleccionado">
       <div className="capitulos__campos">
         <label>Etiqueta<input value={actual.etiqueta} placeholder="Capítulo 1" disabled={soloLectura} maxLength={60}

@@ -16,6 +16,8 @@ export type MarcadoGuardado = {
   delLibro: Record<string, string[]>
   cargarTexto: Record<string, boolean>
   agregado: boolean
+  /** Id del capítulo ya agregado al libro (para actualizarlo en vez de duplicarlo). */
+  capituloId?: string
 }
 type Copia = MarcadoGuardado & { v: number; guardadoEn: number }
 

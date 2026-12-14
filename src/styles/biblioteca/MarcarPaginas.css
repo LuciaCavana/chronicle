@@ -197,17 +197,18 @@
   position: absolute; z-index: 3; right: 14px; bottom: 14px; display: flex; align-items: center; gap: 6px; padding: 4px 6px;
   background: var(--color-fondo-panel); border: 1px solid var(--color-borde-suave); border-radius: var(--radio-md); font-size: 12.5px;
 }
-.marcar__area { flex: 1; min-height: 0; overflow: auto; padding: 20px; }
+.marcar__area { flex: 1; min-height: 0; overflow: auto; padding: 20px 20px 20px 64px; user-select: none; -webkit-user-select: none; }
 .marcar__hoja { position: relative; margin: 0 auto; min-height: 300px; background: var(--color-fondo-hoja); box-shadow: 0 6px 30px var(--color-marca-sombra); }
 .marcar__hoja canvas { display: block; }
-.marcar__capa { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+.marcar__capa { position: absolute; inset: 0; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
 .marcar__capa--campo { box-shadow: inset 0 0 0 3px var(--color-zona-ficha); }
 .marcar__marco { position: absolute; box-sizing: border-box; border: 2px solid; border-radius: 2px; }
 .marcar__marco--elegido { border-width: 3px; box-shadow: 0 0 0 2px var(--color-marca-sombra); z-index: 2; }
 .marcar__marco-boton { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; border: 0; cursor: pointer; }
 .marcar__marco--elegido .marcar__marco-boton { cursor: default; }
 .marcar__etiqueta {
-  position: absolute; top: -2px; left: -2px; transform: translateY(-100%); padding: 1px 6px; border-radius: 3px 3px 0 0;
+  /* A la izquierda de la zona, centrada en su alto: no tapa el texto ni el título de arriba. */
+  position: absolute; top: 50%; left: -2px; transform: translate(-100%, -50%); padding: 1px 6px; border-radius: 3px 0 0 3px;
   font-size: 11px; font-weight: 700; line-height: 1.5; color: var(--color-zona-texto-etiqueta); white-space: nowrap; pointer-events: none;
 }
 .marcar__alerta {
@@ -279,6 +280,18 @@
   width: 100%; min-width: 70px; box-sizing: border-box; min-height: 32px; padding: 4px 7px;
   background: transparent; color: var(--color-texto); border: 0; font: inherit;
 }
+.marcar__tabla-acciones th { background: transparent; border-color: transparent transparent var(--color-borde-suave); }
+.marcar__tabla-acciones th, .marcar__tabla-fila-acciones { white-space: nowrap; text-align: center; }
+.marcar__tabla-fila-acciones { width: 1%; padding: 0 4px !important; border-color: transparent !important; }
+.marcar__tabla-boton {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; margin: 2px 1px; padding: 0;
+  background: transparent; color: var(--color-texto-suave); border: 1px solid transparent; border-radius: var(--radio-sm); cursor: pointer;
+}
+.marcar__tabla-boton:hover:not(:disabled) { color: var(--color-acento); border-color: var(--color-borde); }
+.marcar__tabla-boton--quitar:hover:not(:disabled) { color: var(--color-peligro); border-color: var(--color-peligro-borde); }
+.marcar__tabla-boton:disabled { opacity: .35; cursor: default; }
+.marcar__tabla-boton:focus-visible { outline: var(--foco); outline-offset: 1px; }
+.marcar__tabla-agregar { display: flex; flex-wrap: wrap; gap: 8px; }
 .marcar__tabla th input { font-weight: 700; background: var(--color-zona-tabla-fondo); }
 
 .marcar__libro { display: flex; flex-direction: column; gap: 8px; }
