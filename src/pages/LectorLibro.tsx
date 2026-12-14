@@ -407,7 +407,9 @@ export default function LectorLibro() {
   if (version) {
     const todas: Record<string, unknown> = { especies: version.especies, clases: version.clases, subclases: version.subclases, objetos: version.objetos, conjuros: version.conjuros,
       dotes: extras.dotes, trasfondos: extras.trasfondos, criaturas: extras.criaturas, caracteristicas: extras.caracteristicas }
-    for (const [id, valor] of Object.entries(todas)) porCategoria[id] = categoriasActivas.includes(id) ? lista(valor) : []
+    // En el editor, las características del libro (maestrías, propiedades de armas, monedas) son la categoría «otras».
+    const activa = (id: string) => categoriasActivas.includes(id) || (id === 'caracteristicas' && categoriasActivas.includes('otras'))
+    for (const [id, valor] of Object.entries(todas)) porCategoria[id] = activa(id) ? lista(valor) : []
   }
   const capitulosLibro = categoriasActivas.includes('capitulos') ? leerCapitulos(extras.capitulos) : []
   // Las categorías que ningún capítulo ubica se leen al final, cada una como un capítulo propio.
@@ -517,6 +519,7 @@ const ORDEN_CATEGORIAS = ['especies', 'clases', 'subclases', 'objetos', 'conjuro
 const TITULOS_CATEGORIA: Record<string, string> = {
   especies: 'Especies', clases: 'Clases', subclases: 'Subclases', objetos: 'Objetos y equipo', conjuros: 'Conjuros',
   dotes: 'Dotes', trasfondos: 'Trasfondos', criaturas: 'Criaturas', caracteristicas: 'Características y reglas',
+  otras: 'Características', reglas: 'Reglas',
 }
 
 /** Adorno dorado bajo el título de un capítulo (las curvas de las páginas del logo). */
