@@ -23,22 +23,22 @@ import type { TranslationKey } from '../i18n/translations'
 type Categoria = { id: string; name: TranslationKey; description: TranslationKey; icon: LucideIcon }
 type CategoriaDisponible = Categoria & { ruta: string; meta: TranslationKey }
 
-/** Categorías que ya tienen página propia. */
+/** Categorías con catálogo propio, en el orden del menú. */
 const disponibles: CategoriaDisponible[] = [
   { id: 'libros', name: 'library.books', description: 'library.booksDescription', meta: 'library.booksMeta', icon: LibraryBig, ruta: '/biblioteca/libros' },
+  { id: 'especies', name: 'library.species', description: 'library.speciesDescription', meta: 'library.speciesMeta', icon: Dna, ruta: '/biblioteca/especies' },
   { id: 'clases', name: 'library.classes', description: 'library.classesDescription', meta: 'library.classesMeta', icon: Shield, ruta: '/biblioteca/clases' },
+  { id: 'trasfondos', name: 'library.backgrounds', description: 'library.backgroundsDescription', meta: 'library.backgroundsMeta', icon: ScrollText, ruta: '/biblioteca/trasfondos' },
+  { id: 'dotes', name: 'library.feats', description: 'library.featsDescription', meta: 'library.featsMeta', icon: Award, ruta: '/biblioteca/dotes' },
   { id: 'conjuros', name: 'library.spells', description: 'library.spellsDescription', meta: 'library.spellsMeta', icon: WandSparkles, ruta: '/biblioteca/conjuros' },
+  { id: 'criaturas', name: 'library.monsters', description: 'library.monstersDescription', meta: 'library.monstersMeta', icon: Skull, ruta: '/biblioteca/criaturas' },
+  { id: 'objetos', name: 'library.items', description: 'library.itemsDescription', meta: 'library.itemsMeta', icon: Swords, ruta: '/biblioteca/objetos' },
+  { id: 'caracteristicas', name: 'library.other', description: 'library.otherDescription', meta: 'library.otherMeta', icon: Sparkles, ruta: '/biblioteca/caracteristicas' },
 ]
 
-/** Categorías que todavía no tienen página: se muestran como "Pronto". */
+/** Categorías que todavía no se pueden cargar en los libros: se muestran como "Pronto". */
 const proximamente: Categoria[] = [
-  { id: 'especies', name: 'library.species', description: 'library.speciesDescription', icon: Dna },
-  { id: 'trasfondos', name: 'library.backgrounds', description: 'library.backgroundsDescription', icon: ScrollText },
-  { id: 'dotes', name: 'library.feats', description: 'library.featsDescription', icon: Award },
-  { id: 'monstruos', name: 'library.monsters', description: 'library.monstersDescription', icon: Skull },
-  { id: 'objetos', name: 'library.items', description: 'library.itemsDescription', icon: Swords },
   { id: 'reglas', name: 'library.rules', description: 'library.rulesDescription', icon: BookOpen },
-  { id: 'otras-opciones', name: 'library.other', description: 'library.otherDescription', icon: Sparkles },
 ]
 
 export default function Biblioteca() {

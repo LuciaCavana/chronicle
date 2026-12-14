@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Backpack, BookOpen, ChevronDown, ClipboardCheck, House, ScrollText, ShieldCheck, UsersRound, X, type LucideIcon } from 'lucide-react'
 import { useAuth } from '../../contexts/useAuth'
 import { useLanguage } from '../../i18n/useLanguage'
 import type { TranslationKey } from '../../i18n/translations'
-import { seccionActual, type SeccionMenu } from '../../lib/navegacion'
+import { CATALOGOS, seccionActual, type SeccionMenu } from '../../lib/navegacion'
 import { usePendientesRevision } from '../../hooks/usePendientesRevision'
 import '../../styles/layout/Sidebar.css'
 import logoOscuro from '../../assets/logo-oscuro.svg'
@@ -18,7 +18,7 @@ export default function Sidebar({ mobileOpen = false, onNavigate, onCloseMobile 
   const esAdmin = role === 'creator' || role === 'admin'
   const pendientes = usePendientesRevision(esAdmin)
   const actual = seccionActual(pathname)
-  const enBiblioteca = actual === 'biblioteca' || actual === 'libros' || actual === 'clases' || actual === 'conjuros'
+  const enBiblioteca = actual === 'biblioteca' || actual === 'libros' || CATALOGOS.some(c => c.id === actual)
 
   const enlace = (seccion: SeccionMenu, ruta: string, etiqueta: TranslationKey, Icono: LucideIcon, extra?: ReactNode) => {
     const activo = actual === seccion
@@ -68,8 +68,7 @@ export default function Sidebar({ mobileOpen = false, onNavigate, onCloseMobile 
           <div className="sidebar-subitems">
             <div className="sidebar-subitems-lista">
               {subitem('libros', '/biblioteca/libros', 'sidebar.books')}
-              {subitem('clases', '/biblioteca/clases', 'sidebar.classes')}
-              {subitem('conjuros', '/biblioteca/conjuros', 'sidebar.spells')}
+              {CATALOGOS.map(c => <Fragment key={c.id}>{subitem(c.id, c.ruta, c.etiqueta)}</Fragment>)}
             </div>
           </div>
         </div>

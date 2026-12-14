@@ -6,12 +6,24 @@ const BIBLIOTECA: Miga = { etiqueta: 'sidebar.library', ruta: '/biblioteca' }
 const LIBROS: Miga = { etiqueta: 'sidebar.books', ruta: '/biblioteca/libros' }
 const REVISION: Miga = { etiqueta: 'sidebar.review', ruta: '/administracion/revision' }
 
+/** Catálogos de la Biblioteca, en el orden del menú. */
+export const CATALOGOS: { id: SeccionCatalogo; ruta: string; etiqueta: TranslationKey }[] = [
+  { id: 'especies', ruta: '/biblioteca/especies', etiqueta: 'sidebar.species' },
+  { id: 'clases', ruta: '/biblioteca/clases', etiqueta: 'sidebar.classes' },
+  { id: 'trasfondos', ruta: '/biblioteca/trasfondos', etiqueta: 'sidebar.backgrounds' },
+  { id: 'dotes', ruta: '/biblioteca/dotes', etiqueta: 'sidebar.feats' },
+  { id: 'conjuros', ruta: '/biblioteca/conjuros', etiqueta: 'sidebar.spells' },
+  { id: 'criaturas', ruta: '/biblioteca/criaturas', etiqueta: 'sidebar.monsters' },
+  { id: 'objetos', ruta: '/biblioteca/objetos', etiqueta: 'sidebar.items' },
+  { id: 'caracteristicas', ruta: '/biblioteca/caracteristicas', etiqueta: 'sidebar.features' },
+]
+
 /** Ruta de navegación (migas) según la URL actual. La última miga es la página actual. */
 export function migasDeRuta(pathname: string): Miga[] {
   const p = pathname.replace(/\/+$/, '') || '/'
   if (p === '/biblioteca') return [{ etiqueta: 'sidebar.library' }]
-  if (p === '/biblioteca/clases') return [BIBLIOTECA, { etiqueta: 'sidebar.classes' }]
-  if (p === '/biblioteca/conjuros') return [BIBLIOTECA, { etiqueta: 'sidebar.spells' }]
+  const catalogo = CATALOGOS.find(c => p === c.ruta)
+  if (catalogo) return [BIBLIOTECA, { etiqueta: catalogo.etiqueta }]
   if (p === '/administracion/revision') return [{ etiqueta: 'sidebar.review' }]
   if (p === '/biblioteca/libros') return [BIBLIOTECA, { etiqueta: 'sidebar.books' }]
   if (p.startsWith('/biblioteca/libros/leer-borrador/')) return [BIBLIOTECA, LIBROS, { etiqueta: 'crumb.draftPreview' }]
@@ -24,7 +36,8 @@ export function migasDeRuta(pathname: string): Miga[] {
 }
 
 /** Qué entrada del menú corresponde a la URL actual. */
-export type SeccionMenu = 'inicio' | 'biblioteca' | 'libros' | 'clases' | 'conjuros' | 'revision' | 'administracion' | null
+export type SeccionCatalogo = 'especies' | 'clases' | 'trasfondos' | 'dotes' | 'conjuros' | 'criaturas' | 'objetos' | 'caracteristicas'
+export type SeccionMenu = 'inicio' | 'biblioteca' | 'libros' | SeccionCatalogo | 'revision' | 'administracion' | null
 
 export function seccionActual(pathname: string): SeccionMenu {
   const p = pathname.replace(/\/+$/, '') || '/'
@@ -32,8 +45,8 @@ export function seccionActual(pathname: string): SeccionMenu {
   if (p === '/administracion/revision' || p.startsWith('/biblioteca/libros/revision/')) return 'revision'
   if (p === '/administracion') return 'administracion'
   if (p.startsWith('/biblioteca/libros')) return 'libros'
-  if (p.startsWith('/biblioteca/clases')) return 'clases'
-  if (p.startsWith('/biblioteca/conjuros')) return 'conjuros'
+  const catalogo = CATALOGOS.find(c => p.startsWith(c.ruta))
+  if (catalogo) return catalogo.id
   if (p === '/biblioteca') return 'biblioteca'
   return null
 }

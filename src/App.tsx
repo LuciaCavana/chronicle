@@ -35,8 +35,14 @@ function cargarPagina<T extends ComponentType>(importar: () => Promise<{ default
 
 const Home = cargarPagina(() => import('./pages/Home'))
 const Biblioteca = cargarPagina(() => import('./pages/Biblioteca'))
-const CatalogoConjuros = cargarPagina(() => import('./pages/CatalogoConjuros'))
-const CatalogoClases = cargarPagina(() => import('./pages/CatalogoClases'))
+const CatalogoConjuros = cargarPagina(() => import('./pages/catalogos/CatalogoConjuros'))
+const CatalogoClases = cargarPagina(() => import('./pages/catalogos/CatalogoClases'))
+const CatalogoEspecies = cargarPagina(() => import('./pages/catalogos/CatalogoEspecies'))
+const CatalogoTrasfondos = cargarPagina(() => import('./pages/catalogos/CatalogoTrasfondos'))
+const CatalogoDotes = cargarPagina(() => import('./pages/catalogos/CatalogoDotes'))
+const CatalogoCriaturas = cargarPagina(() => import('./pages/catalogos/CatalogoCriaturas'))
+const CatalogoObjetos = cargarPagina(() => import('./pages/catalogos/CatalogoObjetos'))
+const CatalogoCaracteristicas = cargarPagina(() => import('./pages/catalogos/CatalogoCaracteristicas'))
 const Libros = cargarPagina(() => import('./pages/Libros'))
 const RevisionPropuesta = cargarPagina(() => import('./pages/RevisionPropuesta'))
 const LectorLibro = cargarPagina(() => import('./pages/LectorLibro'))
@@ -167,6 +173,12 @@ function AppRoutes() {
       />
       <Route path="/biblioteca/clases" element={<ProtectedRoute><CatalogoClases /></ProtectedRoute>} />
       <Route path="/biblioteca/conjuros" element={<ProtectedRoute><CatalogoConjuros /></ProtectedRoute>} />
+      <Route path="/biblioteca/especies" element={<ProtectedRoute><CatalogoEspecies /></ProtectedRoute>} />
+      <Route path="/biblioteca/trasfondos" element={<ProtectedRoute><CatalogoTrasfondos /></ProtectedRoute>} />
+      <Route path="/biblioteca/dotes" element={<ProtectedRoute><CatalogoDotes /></ProtectedRoute>} />
+      <Route path="/biblioteca/criaturas" element={<ProtectedRoute><CatalogoCriaturas /></ProtectedRoute>} />
+      <Route path="/biblioteca/objetos" element={<ProtectedRoute><CatalogoObjetos /></ProtectedRoute>} />
+      <Route path="/biblioteca/caracteristicas" element={<ProtectedRoute><CatalogoCaracteristicas /></ProtectedRoute>} />
       <Route path="/biblioteca/libros/leer/:libroId" element={<ProtectedRoute><LectorLibro /></ProtectedRoute>} />
       <Route path="/biblioteca/libros/revision/:propuestaId" element={<ProtectedRoute><RevisionPropuesta /></ProtectedRoute>} />
       <Route path="/biblioteca/libros/leer-borrador/:propuestaId" element={<ProtectedRoute><LectorLibro /></ProtectedRoute>} />
