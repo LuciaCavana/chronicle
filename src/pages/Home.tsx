@@ -1,18 +1,12 @@
-
 import AppLayout from '../components/layout/AppLayout'
+import { useLanguage } from '../i18n/useLanguage'
 
 export default function Home() {
+  const { t } = useLanguage()
   return (
-    <AppLayout
-      title="Inicio"
-      subtitle="Tu espacio personal"
-    >
-      <h2>Bienvenida a Chronicle</h2>
-
-      <p>
-        Tus aventuras, personajes y campañas
-        estarán organizados aquí.
-      </p>
+    <AppLayout title={t('home.title')} subtitle={t('home.subtitle')}>
+      <h2>{t('home.welcome')}</h2>
+      <p>{t('home.description')}</p>
     </AppLayout>
   )
 }
