@@ -1,3 +1,4 @@
+import { useLanguage } from './i18n/useLanguage'
 
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
@@ -57,6 +58,7 @@ const Settings = cargarPagina(() => import('./pages/Settings'))
 // Compara los archivos versionados por Vite con los de la página actualmente abierta.
 // No recarga automáticamente: así no se pierden cambios de formularios sin guardar.
 function AvisoNuevaVersion() {
+  const { t } = useLanguage()
   const [hayNuevaVersion, setHayNuevaVersion] = useState(false)
 
   useEffect(() => {
@@ -109,21 +111,22 @@ function AvisoNuevaVersion() {
       borderRadius: 12, padding: 16, boxShadow: '0 8px 30px #0008',
       maxWidth: 340
     }}>
-      <strong>Nueva versión de Chronicle disponible</strong>
-      <p style={{ margin: '8px 0 12px' }}>Guardá tu trabajo antes de actualizar. Si estabas editando un borrador y te olvidás, vas a poder recuperar los cambios al volver a abrirlo.</p>
+      <strong>{t('app.updateTitle')}</strong>
+      <p style={{ margin: '8px 0 12px' }}>{t('app.updateDescription')}</p>
       <button type="button" onClick={() => window.location.reload()}
         style={{ background: '#b79a5a', color: '#17130e', border: 0, borderRadius: 6, padding: '8px 14px', cursor: 'pointer' }}>
-        Actualizar
+        {t('app.update')}
       </button>
     </div>
   )
 }
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const { t } = useLanguage()
   const { session, loading } = useAuth()
 
   if (loading) {
-    return <p>Verificando sesión...</p>
+    return <p>{t('app.checkingSession')}</p>
   }
 
   if (!session) {
@@ -134,11 +137,12 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 }
 
 function AppRoutes() {
+  const { t } = useLanguage()
   const { session, loading, isPasswordRecovery } = useAuth()
   const location = useLocation()
 
   if (loading) {
-    return <p>Verificando sesión...</p>
+    return <p>{t('app.checkingSession')}</p>
   }
 
   // Una sesión abierta desde un enlace de recuperación sólo sirve para
@@ -152,7 +156,7 @@ function AppRoutes() {
   }
 
   return (
-    <Suspense fallback={<p>Cargando...</p>}>
+    <Suspense fallback={<p>{t('app.loading')}</p>}>
     <Routes>
       <Route
         path="/"
