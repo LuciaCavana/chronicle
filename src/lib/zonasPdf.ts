@@ -180,9 +180,13 @@ export function cortesAutomaticos(p: PaginaPdf, z: Rect): number[] {
   return cortes
 }
 
-/** Tabla: cada palabra va a la columna donde empieza; un renglón con una sola celda continúa la fila anterior. */
+/**
+ * Tabla: cada palabra va a la columna donde empieza; un renglón con una sola celda continúa la fila
+ * anterior. Las celdas a la misma altura se juntan antes, así «2 · Impulsivo» bajo «Caótico» es otra
+ * fila (tablas donde una celda abarca varias filas) y no la continuación de «Engreído».
+ */
 function leerTabla(p: PaginaPdf, z: Zona): { bloques: Bloque[]; cortes: number[] } {
-  const filas = renglonesDe(p, z).sort((a, b) => a.base - b.base)
+  const filas = filasDeTabla(renglonesDe(p, z))
   const cortes = (z.cortes ?? cortesAutomaticos(p, z)).slice().sort((a, b) => a - b)
   const columnas = cortes.length + 1
   const columnaDe = (x: number) => cortes.filter(c => x >= c - 2).length
@@ -203,6 +207,20 @@ function leerTabla(p: PaginaPdf, z: Zona): { bloques: Bloque[]; cortes: number[]
   const conEncabezado = !z.sinEncabezado && tabla.length > 1
   const encabezado = conEncabezado ? tabla[0] : tabla[0].map((_, n) => `Columna ${n + 1}`)
   return { bloques: [{ id: nuevoId(), tipo: 'tabla', titulo, columnas: encabezado, filas: conEncabezado ? tabla.slice(1) : tabla }], cortes }
+}
+
+/**
+ * Junta los renglones que están a la misma altura: las celdas muy separadas (un «2» suelto en la
+ * columna de 1d4 y su texto más a la derecha) pueden haber quedado en renglones distintos.
+ */
+function filasDeTabla(renglones: ReturnType<typeof renglonesDe>) {
+  const filas: { base: number; h: number; texto: string; trozos: (typeof renglones)[number]['trozos'] }[] = []
+  for (const r of [...renglones].sort((a, b) => a.base - b.base)) {
+    const misma = filas.find(f => Math.abs(f.base - r.base) < Math.min(f.h, r.h) * 0.5)
+    if (misma) { misma.trozos = [...misma.trozos, ...r.trozos].sort((a, b) => a.x0 - b.x0); misma.texto = misma.trozos.map(t => t.texto).join(' ') }
+    else filas.push({ base: r.base, h: r.h, texto: r.texto, trozos: [...r.trozos] })
+  }
+  return filas
 }
 
 /** Lee una zona (que no sea ficha) y devuelve sus bloques; las tablas devuelven también sus cortes. */
