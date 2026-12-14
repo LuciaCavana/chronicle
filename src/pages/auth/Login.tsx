@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/useLanguage'
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import AuthLayout from '../../components/auth/AuthLayout'
@@ -8,6 +9,7 @@ import { FcGoogle } from 'react-icons/fc'
 
 
 export default function Login() {
+  const { t } = useLanguage()
   const { session } = useAuth()
 
   const [email, setEmail] = useState('')
@@ -30,14 +32,14 @@ export default function Login() {
 
       if (authError) {
         setError(
-          'Correo o contraseña incorrectos, o cuenta no confirmada.'
+          t('auth.invalidCredentials')
         )
         return
       }
 
       setPassword('')
     } catch {
-      setError('No se pudo conectar con el servidor.')
+      setError(t('auth.serverError'))
     } finally {
       setLoading(false)
     }
@@ -55,10 +57,10 @@ async function handleGoogleLogin() {
       await authService.loginWithGoogle()
 
     if (authError) {
-      setError('No se pudo iniciar sesión con Google.')
+      setError(t('auth.googleError'))
     }
   } catch {
-    setError('No se pudo conectar con Google.')
+    setError(t('auth.googleConnection'))
   }
 }
 async function handleDiscordLogin() {
@@ -69,22 +71,22 @@ async function handleDiscordLogin() {
       await authService.loginWithDiscord()
 
     if (authError) {
-      setError('No se pudo iniciar sesión con Discord.')
+      setError(t('auth.discordError'))
     }
   } catch {
-    setError('No se pudo conectar con Discord.')
+    setError(t('auth.discordConnection'))
   }
 }
 
   return (
     <AuthLayout>
       <form onSubmit={handleLogin}>
-        <h2>Iniciar sesión</h2>
+        <h2>{t('auth.login')}</h2>
         
       
 
 
-        <label htmlFor="email">Correo electrónico</label>
+        <label htmlFor="email">{t('auth.email')}</label>
         <input
           id="email"
           type="email"
@@ -94,7 +96,7 @@ async function handleDiscordLogin() {
           required
         />
 
-        <label htmlFor="password">Contraseña</label>
+        <label htmlFor="password">{t('auth.password')}</label>
         <input
           id="password"
           type="password"
@@ -111,7 +113,7 @@ async function handleDiscordLogin() {
         )}
 
         <button type="submit" disabled={loading}>
-          {loading ? 'Ingresando...' : 'Iniciar sesión'}
+          {loading ? t('auth.signingIn') : t('auth.login')}
         </button>
                   
     <div className="social-login">
@@ -119,7 +121,7 @@ async function handleDiscordLogin() {
         type="button"
         className="discord-login-button"
         onClick={handleDiscordLogin}
-        aria-label="Iniciar sesión con Discord"
+        aria-label={t('auth.discord')}
       >
         <FaDiscord size={28} />
       </button>
@@ -128,7 +130,7 @@ async function handleDiscordLogin() {
         type="button"
         className="google-login-button"
         onClick={handleGoogleLogin}
-        aria-label="Iniciar sesión con Google"
+        aria-label={t('auth.google')}
       >
         <FcGoogle size={28} />
       </button>
@@ -137,13 +139,13 @@ async function handleDiscordLogin() {
 
         <div className="auth-links">
           <Link to="/forgot-password">
-            ¿Olvidaste tu contraseña?
+            {t('auth.forgot')}
           </Link>
 
           <p>
-            ¿No tenés una cuenta?{' '}
+            {t('auth.noAccount')}{' '}
             <Link to="/register">
-              Crear cuenta
+              {t('auth.createAccount')}
             </Link>
           </p>
         </div>
